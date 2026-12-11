@@ -425,7 +425,7 @@ describe('推荐成绩汇总', () => {
       issues: { verified: 0, awaitingDraw: 1, awaitingVerification: 0 }, tickets: { averageRedHits: null } });
   });
 
-  it('A→B→A修正只用当前指纹核验；所有已核验期均核算成本与奖金', () => {
+  it('A→B→A修正只用当前指纹核验；严格口径暂停缺失奖细整期', () => {
     const database = memoryDatabase();
     const record = generate(database);
     const drawA = matchingDraw(record);
@@ -441,8 +441,9 @@ describe('推荐成绩汇总', () => {
     expect(withheld.tickets.redHitDistribution.reduce((sum, count) => sum + count, 0)).toBe(5);
     expect(withheld.tickets.redHitDistribution[6]).toBeGreaterThanOrEqual(1);
     expect(withheld.tickets.prizeCounts['1']).toBe(1);
-    expect(withheld.payout).toMatchObject({ accountedIssueCount: 1, accountedCostYuan: 10, formalRoi: null });
-    // 公告缺失时一等奖浮动奖金无法定价，其余奖级按固定奖金计入。
+    expect(withheld.payout).toMatchObject({ accountedIssueCount: 0, withheldIssueCount: 1,
+      accountedCostYuan: 0, announcedPrizeReplayYuan: 0, formalRoi: null });
+    // 严格口径暂停整期，但仍单独报告缺失定价数量。
     expect(withheld.payout.unpricedTicketCount).toBeGreaterThanOrEqual(1);
     updateDrawPrizeDetail(database, matchingDraw(record, true), afterTargetDraw.toISOString());
     expect(summarizeRecommendationPerformance(database).issues).toEqual({ verified: 0, awaitingDraw: 0, awaitingVerification: 1 });

@@ -371,7 +371,8 @@ async function verifySummary(validation, setTransport, recommendation) {
     tickets: { verifiedTicketCount: 0, totalRedHits: 0, averageRedHits: null, blueHitCount: 0, blueHitRate: null,
       redHitDistribution: [0, 0, 0, 0, 0, 0, 0], prizeCounts },
     theoretical: { averageRedHits: 36 / 33, blueHitRate: 1 / 16 },
-    payout: { accountedIssueCount: 0, unpricedTicketCount: 0, accountedCostYuan: 0, announcedPrizeReplayYuan: 0, formalRoi: null }, limitations: ['桩'] };
+    payout: { accountedIssueCount: 0, withheldIssueCount: 0, unpricedTicketCount: 0,
+      accountedCostYuan: 0, announcedPrizeReplayYuan: 0, formalRoi: null }, limitations: ['桩'] };
   const verified = { ...empty, issues: { verified: 1, awaitingDraw: 0, awaitingVerification: 0 },
     tickets: { ...empty.tickets, verifiedTicketCount: 5, totalRedHits: 6, averageRedHits: 6 / 5, blueHitCount: 1, blueHitRate: 1 / 5,
       redHitDistribution: [1, 3, 0, 1, 0, 0, 0], prizeCounts: { ...prizeCounts, 6: 1, none: 4 } },
@@ -391,7 +392,9 @@ async function verifySummary(validation, setTransport, recommendation) {
     accountedCostYuan: 0, announcedPrizeReplayYuan: 0,
     withheldIssues: [{ issue: recommendation.targetIssue, reasons: ['验收桩：常规一等奖公告奖金缺失'] }] } };
   const twoWithheld = { ...ordinaryWithheld, recommendationCount: 2, issues: { ...verified.issues, verified: 2 },
-    payout: { ...verified.payout, withheldIssueCount: 2 }, ordinaryReplay: { ...ordinaryWithheld.ordinaryReplay, withheldIssueCount: 2,
+    payout: { ...verified.payout, accountedIssueCount: 0, withheldIssueCount: 2,
+      accountedCostYuan: 0, announcedPrizeReplayYuan: 0 },
+    ordinaryReplay: { ...ordinaryWithheld.ordinaryReplay, withheldIssueCount: 2,
       withheldIssues: [{ issue: '2026124', reasons: ['验收桩：金额缺失'] }, ...ordinaryWithheld.ordinaryReplay.withheldIssues] } };
   for (const value of [ordinaryVerified, ordinaryWithheld, twoWithheld, { ...empty, ordinaryReplay: { ...ordinary,
     accountedIssueCount: 0, accountedCostYuan: 0, announcedPrizeReplayYuan: 0, activityWarningIssueCount: 0 } }]) {
@@ -427,14 +430,14 @@ async function verifySummary(validation, setTransport, recommendation) {
   summary = verified;
   await archives.refresh();
   check(archives.data.summary.hasSample && archives.data.summary.redText.includes('1.200') && archives.data.summary.redText.includes('1.091')
-    && archives.data.summary.payoutText.includes('不核算') && archives.data.summary.prizeText.includes('六等奖 1'), '已核验汇总映射');
+    && archives.data.summary.payoutText.includes('严格审计通过1期') && archives.data.summary.prizeText.includes('六等奖 1'), '已核验汇总映射');
   check(archives.data.summary.ordinaryPayoutText.includes('升级后端') && archives.data.summary.ordinaryPayoutText.includes('未将缺失数据按0元展示')
     && archives.data.summary.ordinaryNote === '' && archives.data.summary.ordinaryWithheldRows.length === 0, '旧汇总缺可选字段显示升级提示，不伪造0元');
   summary = ordinaryVerified;
   await archives.refresh();
-  check(archives.data.summary.payoutText.includes('不核算') && archives.data.summary.withheldText.includes('暂停1期')
+  check(archives.data.summary.payoutText.includes('严格审计通过1期') && archives.data.summary.withheldText.includes('暂停0期')
     && archives.data.summary.ordinaryPayoutText.includes('纳入1期') && archives.data.summary.ordinaryPayoutText.includes('成本 10 元')
-    && archives.data.summary.ordinaryPayoutText.includes('常规税前公告金额 5 元'), '汇总严格暂停但独立常规纳入，ordinaryPayoutText金额映射');
+    && archives.data.summary.ordinaryPayoutText.includes('常规税前公告金额 5 元'), '汇总严格通过并独立常规纳入，ordinaryPayoutText金额映射');
   check(archives.data.summary.ordinaryNote.includes('暂停0期') && archives.data.summary.ordinaryNote.includes('1期有特别奖/派奖提示')
     && archives.data.summary.ordinaryNote.includes('相关活动金额不计入') && archives.data.summary.ordinaryNote.includes('不可相加')
     && archives.data.summary.ordinaryLimitations.join() === ordinary.limitations.join(), 'ordinaryNote活动计数、口径边界与局限映射');

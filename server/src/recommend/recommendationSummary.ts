@@ -30,8 +30,8 @@ export interface RecommendationPerformanceSummary {
   };
   /** 单注随机理论值：红球期望命中 6×6/33，蓝球命中率 1/16。 */
   theoretical: { averageRedHits: number; blueHitRate: number };
-  /** 全部已核验期的成本与公告税前奖金；unpricedTicketCount 为浮动奖金未公布而未计入金额的注数。 */
-  payout: { accountedIssueCount: number; unpricedTicketCount: number;
+  /** 严格审计通过期的公告税前回放；其他期整期暂停核算。 */
+  payout: { accountedIssueCount: number; withheldIssueCount: number; unpricedTicketCount: number;
     accountedCostYuan: number; announcedPrizeReplayYuan: number; formalRoi: null };
   /** 与严格payout并列的描述性常规公告回放，不能相加或作为完整收益。 */
   ordinaryReplay: {
@@ -51,7 +51,8 @@ export function summarizeRecommendationPerformance(database: SqliteDatabase): Re
     const issues = { verified: 0, awaitingDraw: 0, awaitingVerification: 0 };
     const redHitDistribution = [0, 0, 0, 0, 0, 0, 0];
     const prizeCounts: Record<string, number> = Object.fromEntries(GRADES.map(grade => [String(grade), 0]));
-    const payout = { accountedIssueCount: 0, withheldIssueCount: 0, accountedCostYuan: 0, announcedPrizeReplayYuan: 0 };
+    const payout = { accountedIssueCount: 0, withheldIssueCount: 0, unpricedTicketCount: 0,
+      accountedCostYuan: 0, announcedPrizeReplayYuan: 0 };
     const ordinaryReplay: RecommendationPerformanceSummary['ordinaryReplay'] = {
       definitionVersion: ORDINARY_REPLAY_DEFINITION_VERSION,
       accountedIssueCount: 0, withheldIssueCount: 0, accountedCostYuan: 0, announcedPrizeReplayYuan: 0,
@@ -77,7 +78,6 @@ export function summarizeRecommendationPerformance(database: SqliteDatabase): Re
         prizeCounts[String(outcome.grade)]++;
         const prize = ticketPrizeYuan(outcome.prizeYuan, outcome.grade, result.payoutAudit.amounts);
         if (prize === undefined) payout.unpricedTicketCount++;
-        else payout.announcedPrizeReplayYuan += prize;
       }
       if (result.payoutAudit.eligible && result.announcedPrizeReplayYuan !== null) {
         payout.accountedIssueCount++;
