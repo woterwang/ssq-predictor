@@ -3,6 +3,7 @@ import type { PrizeGrade } from '../backtest/backtestTypes';
 import type { SqliteDatabase } from '../db/connection';
 import { listRecommendations } from '../db/recommendationRepository';
 import { getRecommendationVerification } from './recommendationService';
+import { ORDINARY_REPLAY_DEFINITION_VERSION, ORDINARY_REPLAY_LIMITATIONS } from './ordinaryPrizeReplay';
 
 const GRADES: readonly PrizeGrade[] = [1, 2, 3, 4, 5, 6, 'fortune', 'none'];
 /** 公告缺失时采用固定奖金；一、二等奖为浮动奖金，无公告无法定价。 */
@@ -29,9 +30,18 @@ export interface RecommendationPerformanceSummary {
   };
   /** 单注随机理论值：红球期望命中 6×6/33，蓝球命中率 1/16。 */
   theoretical: { averageRedHits: number; blueHitRate: number };
-  /** 全部已核验期的成本与公告税前奖金；unpricedTicketCount 为浮动奖金未公布而未计入金额的注数。 */
-  payout: { accountedIssueCount: number; unpricedTicketCount: number;
+  /** 严格审计通过期的公告税前回放；其他期整期暂停核算。 */
+  payout: { accountedIssueCount: number; withheldIssueCount: number; unpricedTicketCount: number;
     accountedCostYuan: number; announcedPrizeReplayYuan: number; formalRoi: null };
+  /** 与严格payout并列的描述性常规公告回放，不能相加或作为完整收益。 */
+  ordinaryReplay: {
+    definitionVersion: typeof ORDINARY_REPLAY_DEFINITION_VERSION;
+    accountedIssueCount: number; withheldIssueCount: number;
+    accountedCostYuan: number; announcedPrizeReplayYuan: number;
+    activityWarningIssueCount: number;
+    withheldIssues: Array<{ issue: string; reasons: string[] }>;
+    limitations: string[];
+  };
   limitations: string[];
 }
 
@@ -41,7 +51,13 @@ export function summarizeRecommendationPerformance(database: SqliteDatabase): Re
     const issues = { verified: 0, awaitingDraw: 0, awaitingVerification: 0 };
     const redHitDistribution = [0, 0, 0, 0, 0, 0, 0];
     const prizeCounts: Record<string, number> = Object.fromEntries(GRADES.map(grade => [String(grade), 0]));
-    const payout = { accountedIssueCount: 0, unpricedTicketCount: 0, accountedCostYuan: 0, announcedPrizeReplayYuan: 0 };
+    const payout = { accountedIssueCount: 0, withheldIssueCount: 0, unpricedTicketCount: 0,
+      accountedCostYuan: 0, announcedPrizeReplayYuan: 0 };
+    const ordinaryReplay: RecommendationPerformanceSummary['ordinaryReplay'] = {
+      definitionVersion: ORDINARY_REPLAY_DEFINITION_VERSION,
+      accountedIssueCount: 0, withheldIssueCount: 0, accountedCostYuan: 0, announcedPrizeReplayYuan: 0,
+      activityWarningIssueCount: 0, withheldIssues: [], limitations: [...ORDINARY_REPLAY_LIMITATIONS],
+    };
     let ticketCount = 0, totalRedHits = 0, blueHitCount = 0;
     const records = listRecommendations(database);
     for (const record of records) {
@@ -62,10 +78,25 @@ export function summarizeRecommendationPerformance(database: SqliteDatabase): Re
         prizeCounts[String(outcome.grade)]++;
         const prize = ticketPrizeYuan(outcome.prizeYuan, outcome.grade, result.payoutAudit.amounts);
         if (prize === undefined) payout.unpricedTicketCount++;
-        else payout.announcedPrizeReplayYuan += prize;
       }
-      payout.accountedIssueCount++;
-      payout.accountedCostYuan += result.costYuan;
+      if (result.payoutAudit.eligible && result.announcedPrizeReplayYuan !== null) {
+        payout.accountedIssueCount++;
+        payout.accountedCostYuan += result.costYuan;
+        payout.announcedPrizeReplayYuan += result.announcedPrizeReplayYuan;
+      } else {
+        payout.withheldIssueCount++;
+      }
+      const ordinary = view.ordinaryReplay;
+      if (ordinary?.hasUnverifiedActivity) ordinaryReplay.activityWarningIssueCount++;
+      if (ordinary?.eligible && ordinary.announcedPrizeReplayYuan !== null) {
+        ordinaryReplay.accountedIssueCount++;
+        ordinaryReplay.accountedCostYuan += ordinary.costYuan;
+        ordinaryReplay.announcedPrizeReplayYuan += ordinary.announcedPrizeReplayYuan;
+      } else {
+        ordinaryReplay.withheldIssueCount++;
+        ordinaryReplay.withheldIssues.push({ issue: record.targetIssue,
+          reasons: ordinary?.withheldReasons ?? ['当前常规金额回放不可用'] });
+      }
     }
     return {
       definitionVersion: 'recommendation-summary-v1' as const,
@@ -77,6 +108,7 @@ export function summarizeRecommendationPerformance(database: SqliteDatabase): Re
         redHitDistribution, prizeCounts },
       theoretical: { averageRedHits: 36 / 33, blueHitRate: 1 / 16 },
       payout: { ...payout, formalRoi: null },
+      ordinaryReplay,
       limitations: ['M0为均匀随机基线，样本内偏离理论值属随机波动，不代表预测能力',
         '公告奖金仅税前回放，未模拟奖池稀释、税收及实际兑奖；正式ROI不提供',
         '开奖修正后需重新核验，期间该期计入待核验而非沿用旧结果'],
