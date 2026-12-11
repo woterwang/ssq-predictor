@@ -154,8 +154,8 @@ export function validateRecommendationSummary(value: unknown): RecommendationSum
   ensure(Object.keys(prizes).length === grades.length && grades.every(grade => integer(prizes[grade]))
     && grades.reduce((sum, grade) => sum + Number(prizes[grade]), 0) === count);
   ensure(finite(theoretical.averageRedHits) && finite(theoretical.blueHitRate));
-  ensure(integer(payout.accountedIssueCount) && integer(payout.withheldIssueCount)
-    && payout.accountedIssueCount + payout.withheldIssueCount === issues.verified
+  ensure(integer(payout.accountedIssueCount) && payout.accountedIssueCount === issues.verified
+    && integer(payout.unpricedTicketCount, 0, Number(count))
     && nullableMoney(payout.accountedCostYuan) && payout.accountedCostYuan !== null
     && nullableMoney(payout.announcedPrizeReplayYuan) && payout.announcedPrizeReplayYuan !== null && payout.formalRoi === null);
   // 新增口径独立校验；旧后端缺字段时兼容，但不能把缺失当作零金额。

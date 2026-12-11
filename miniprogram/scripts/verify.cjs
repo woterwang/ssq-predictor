@@ -371,16 +371,16 @@ async function verifySummary(validation, setTransport, recommendation) {
     tickets: { verifiedTicketCount: 0, totalRedHits: 0, averageRedHits: null, blueHitCount: 0, blueHitRate: null,
       redHitDistribution: [0, 0, 0, 0, 0, 0, 0], prizeCounts },
     theoretical: { averageRedHits: 36 / 33, blueHitRate: 1 / 16 },
-    payout: { accountedIssueCount: 0, withheldIssueCount: 0, accountedCostYuan: 0, announcedPrizeReplayYuan: 0, formalRoi: null }, limitations: ['桩'] };
+    payout: { accountedIssueCount: 0, unpricedTicketCount: 0, accountedCostYuan: 0, announcedPrizeReplayYuan: 0, formalRoi: null }, limitations: ['桩'] };
   const verified = { ...empty, issues: { verified: 1, awaitingDraw: 0, awaitingVerification: 0 },
     tickets: { ...empty.tickets, verifiedTicketCount: 5, totalRedHits: 6, averageRedHits: 6 / 5, blueHitCount: 1, blueHitRate: 1 / 5,
       redHitDistribution: [1, 3, 0, 1, 0, 0, 0], prizeCounts: { ...prizeCounts, 6: 1, none: 4 } },
-    payout: { ...empty.payout, withheldIssueCount: 1 } };
+    payout: { ...empty.payout, accountedIssueCount: 1, accountedCostYuan: 10, announcedPrizeReplayYuan: 5 } };
   validation.validateRecommendationSummary(empty); validation.validateRecommendationSummary(verified); checks += 2;
   for (const bad of [{ ...empty, tickets: { ...empty.tickets, averageRedHits: 0 } },
     { ...empty, recommendationCount: 2 }, { ...verified, tickets: { ...verified.tickets, averageRedHits: 1.09 } },
     { ...verified, tickets: { ...verified.tickets, redHitDistribution: [0, 4, 0, 1, 0, 0, 0] } },
-    { ...verified, payout: { ...verified.payout, withheldIssueCount: 0 } }, { ...verified, payout: { ...verified.payout, formalRoi: 0 } }]) {
+    { ...verified, payout: { ...verified.payout, accountedIssueCount: 0 } }, { ...verified, payout: { ...verified.payout, formalRoi: 0 } }]) {
     assert.throws(() => validation.validateRecommendationSummary(bad)); checks++;
   }
   const ordinary = { definitionVersion: 'ordinary-prize-replay-v1', accountedIssueCount: 1, withheldIssueCount: 0,
